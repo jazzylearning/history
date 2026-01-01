@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive World History Timeline</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        :root {
+            --europe-color: #3b82f6;
+            --switzerland-color: #ef4444;
+            --russia-color: #8b5cf6;
+            --middleeast-color: #f59e0b;
+            --asia-color: #10b981;
+            --northamerica-color: #06b6d4;
+            --southamerica-color: #ec4899;
+            --africa-color: #84cc16;
+            --global-color: #6b7280;
+        }
+        
+        .timeline-container {
+            position: relative;
+            padding: 20px 0;
+        }
+        
+        .timeline-line {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(to bottom, #3b82f6, #8b5cf6, #ef4444);
+            border-radius: 2px;
+        }
+        
+        .event-card {
+            transition: all 0.3s ease;
+            border-left: 4px solid;
+        }
+        
+        .event-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        
+        .event-card.europe { border-left-color: var(--europe-color); }
+        .event-card.switzerland { border-left-color: var(--switzerland-color); }
+        .event-card.russia { border-left-color: var(--russia-color); }
+        .event-card.middleeast { border-left-color: var(--middleeast-color); }
+        .event-card.asia { border-left-color: var(--asia-color); }
+        .event-card.northamerica { border-left-color: var(--northamerica-color); }
+        .event-card.southamerica { border-left-color: var(--southamerica-color); }
+        .event-card.africa { border-left-color: var(--africa-color); }
+        .event-card.global { border-left-color: var(--global-color); }
+        
+        .region-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-europe { background: var(--europe-color); color: white; }
+        .badge-switzerland { background: var(--switzerland-color); color: white; }
+        .badge-russia { background: var(--russia-color); color: white; }
+        .badge-middleeast { background: var(--middleeast-color); color: white; }
+        .badge-asia { background: var(--asia-color); color: white; }
+        .badge-northamerica { background: var(--northamerica-color); color: white; }
+        .badge-southamerica { background: var(--southamerica-color); color: white; }
+        .badge-africa { background: var(--africa-color); color: white; }
+        .badge-global { background: var(--global-color); color: white; }
+        
+        .era-btn {
+            transition: all 0.2s;
+        }
+        
+        .era-btn:hover, .era-btn.active {
+            transform: scale(1.05);
+        }
+        
+        .region-filter {
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        
+        .region-filter:hover {
+            transform: scale(1.05);
+        }
+        
+        .region-filter.active {
+            border-color: white;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        
+        .highlight {
+            background-color: #fef08a;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        
+        #loading {
+            display: none;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .era-timeline {
+            overflow-x: auto;
+            scrollbar-width: thin;
+        }
+        
+        .era-timeline::-webkit-scrollbar {
+            height: 6px;
+        }
+        
+        .era-timeline::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-base-200 min-h-screen">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-slate-900 via-purple-900 to-slate-900 text-white py-8 shadow-2xl">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                    <h1 class="text-4xl font-bold flex items-center gap-3">
+                        <i class="fas fa-globe-americas"></i>
+                        World History Timeline
+                    </h1>
+                    <p class="text-purple-200 mt-2">From the Dawn of Humanity to the Modern Age</p>
+                </div>
+                <div class="stats-card px-6 py-3 rounded-xl">
+                    <div class="text-center">
+                        <div class="text-3xl font-bold" id="eventCount">0</div>
+                        <div class="text-xs text-purple-200">Historical Events</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Search and Filters -->
+    <div class="sticky top-0 z-50 bg-base-100 shadow-lg border-b border-base-300">
+        <div class="container mx-auto px-4 py-4">
+            <!-- Search Bar -->
+            <div class="flex flex-wrap gap-4 items-center mb-4">
+                <div class="form-control flex-1 min-w-[300px]">
+                    <div class="input-group">
+                        <input type="text" id="searchInput" placeholder="Search events, people, places..." 
+                               class="input input-bordered w-full" onkeyup="filterEvents()">
+                        <button class="btn btn-primary" onclick="filterEvents()">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="clearFilters()">
+                    <i class="fas fa-times mr-2"></i>Clear Filters
+                </button>
+            </div>
+            
+            <!-- Era Timeline -->
+            <div class="era-timeline flex gap-2 pb-2 mb-4">
+                <button class="era-btn btn btn-sm bg-amber-800 text-white hover:bg-amber-700" onclick="filterByEra('prehistory')">
+                    <i class="fas fa-bone mr-1"></i>Prehistory
+                </button>
+                <button class="era-btn btn btn-sm bg-yellow-600 text-white hover:bg-yellow-500" onclick="filterByEra('ancient')">
+                    <i class="fas fa-landmark mr-1"></i>Ancient
+                </button>
+                <button class="era-btn btn btn-sm bg-gray-600 text-white hover:bg-gray-500" onclick="filterByEra('classical')">
+                    <i class="fas fa-chess-rook mr-1"></i>Classical
+                </button>
+                <button class="era-btn btn btn-sm bg-stone-700 text-white hover:bg-stone-600" onclick="filterByEra('medieval')">
+                    <i class="fas fa-chess-knight mr-1"></i>Medieval
+                </button>
+                <button class="era-btn btn btn-sm bg-orange-700 text-white hover:bg-orange-600" onclick="filterByEra('earlymodern')">
+                    <i class="fas fa-ship mr-1"></i>Early Modern
+                </button>
+                <button class="era-btn btn btn-sm bg-blue-700 text-white hover:bg-blue-600" onclick="filterByEra('modern')">
+                    <i class="fas fa-industry mr-1"></i>Modern
+                </button>
+                <button class="era-btn btn btn-sm bg-purple-700 text-white hover:bg-purple-600" onclick="filterByEra('contemporary')">
+                    <i class="fas fa-rocket mr-1"></i>Contemporary
+                </button>
+                <button class="era-btn btn btn-sm btn-outline" onclick="filterByEra('all')">
+                    <i class="fas fa-globe mr-1"></i>All Eras
+                </button>
+            </div>
+            
+            <!-- Region Filters -->
+            <div class="flex flex-wrap gap-2 items-center">
+                <span class="text-sm font-semibold text-base-content/70 mr-2">Regions:</span>
+                <span class="region-filter region-badge badge-northamerica" onclick="toggleRegion('northamerica')">
+                    <i class="fas fa-flag-usa mr-1"></i>North America
+                </span>
+                <span class="region-filter region-badge badge-southamerica" onclick="toggleRegion('southamerica')">
+                    <i class="fas fa-mountain mr-1"></i>South America
+                </span>
+                <span class="region-filter region-badge badge-europe" onclick="toggleRegion('europe')">
+                    <i class="fas fa-landmark mr-1"></i>Europe
+                </span>
+                <span class="region-filter region-badge badge-switzerland" onclick="toggleRegion('switzerland')">
+                    <i class="fas fa-mountain-sun mr-1"></i>Switzerland
+                </span>
+                <span class="region-filter region-badge badge-russia" onclick="toggleRegion('russia')">
+                    <i class="fas fa-snowflake mr-1"></i>Russia
+                </span>
+                <span class="region-filter region-badge badge-middleeast" onclick="toggleRegion('middleeast')">
+                    <i class="fas fa-mosque mr-1"></i>Middle East
+                </span>
+                <span class="region-filter region-badge badge-asia" onclick="toggleRegion('asia')">
+                    <i class="fas fa-torii-gate mr-1"></i>Asia
+                </span>
+                <span class="region-filter region-badge badge-africa" onclick="toggleRegion('africa')">
+                    <i class="fas fa-drum mr-1"></i>Africa
+                </span>
+                <span class="region-filter region-badge badge-global" onclick="toggleRegion('global')">
+                    <i class="fas fa-globe mr-1"></i>Global
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Results Info -->
+        <div class="flex justify-between items-center mb-6">
+            <div id="resultsInfo" class="text-base-content/70">
+                Showing all events
+            </div>
+            <div class="flex gap-2">
+                <button class="btn btn-sm btn-ghost" onclick="sortEvents('asc')">
+                    <i class="fas fa-sort-numeric-up mr-1"></i>Oldest First
+                </button>
+                <button class="btn btn-sm btn-ghost" onclick="sortEvents('desc')">
+                    <i class="fas fa-sort-numeric-down mr-1"></i>Newest First
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="flex justify-center py-12">
+            <span class="loading loading-spinner loading-lg text-primary"></span>
+        </div>
+
+        <!-- Events Grid -->
+        <div id="eventsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Events will be populated here -->
+        </div>
+
+        <!-- No Results -->
+        <div id="noResults" class="hidden text-center py-12">
+            <i class="fas fa-search text-6xl text-base-content/20 mb-4"></i>
+            <h3 class="text-xl font-semibold text-base-content/50">No events found</h3>
+            <p class="text-base-content/40">Try adjusting your search or filters</p>
+        </div>
+    </main>
+
+    <!-- Event Detail Modal -->
+    <dialog id="eventModal" class="modal">
+        <div class="modal-box max-w-2xl">
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+            </form>
+            <h3 id="modalTitle" class="font-bold text-2xl mb-2"></h3>
+            <div id="modalDate" class="text-primary font-semibold mb-4"></div>
+            <div id="modalRegion" class="mb-4"></div>
+            <p id="modalDescription" class="text-base-content/80 leading-relaxed mb-4"></p>
+            <div id="modalLocation" class="text-sm text-base-content/60">
+                <i class="fas fa-map-marker-alt mr-2"></i>
+                <span id="modalLocationText"></span>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+        </form>
+    </dialog>
+
+    <!-- Footer -->
+    <footer class="bg-base-300 py-6 mt-12">
+        <div class="container mx-auto px-4 text-center text-base-content/60">
+            <p>Data sourced from historical documents in your AI Drive History folder</p>
+            <p class="text-sm mt-2">Including: National Geographic Almanac of World History, Das Geschichts-Buch, 
+            Die Geschichte der Schweiz, To Run the World, Licht aus dem Osten, and more</p>
+        </div>
+    </footer>
+
+    <script>
+        // Historical Events Database - Compiled from your History folder documents
+        const historicalEvents = [
+            // PREHISTORY & ANCIENT ORIGINS
+            { year: -4400000, title: "Evolution of First Hominids", description: "The earliest hominids evolved in East Africa from apes, demonstrating the ability to walk upright, a key distinguishing feature from other primates.", region: "africa", location: "East Africa", era: "prehistory" },
+            { year: -2500000, title: "Emergence of Homo Habilis", description: "Homo Habilis, considered the first human species, evolved in Africa and was the first to craft tools. This marked a major new phase in human evolution.", region: "africa", location: "Africa", era: "prehistory" },
+            { year: -1800000, title: "Homo Erectus Migrates from Africa", description: "Homo Erectus, known for their larger brains and adaptability, began spreading out from Africa to the Middle East, Asia, and Europe. They were skilled hunters and discovered how to use fire.", region: "global", location: "Global", era: "prehistory" },
+            { year: -500000, title: "Peking Man Appears", description: "Discovery of Homo erectus fossils in China, indicating early human presence with tool-making capabilities.", region: "asia", location: "Zhoukoudian, near Beijing, China", era: "prehistory" },
+            { year: -100000, title: "Emergence of Homo Sapiens", description: "Modern humans (Homo sapiens) evolved in Africa and began migrating to other parts of the world. They possessed an even larger brain and mastered the art of making fire.", region: "africa", location: "Africa", era: "prehistory" },
+            { year: -50000, title: "Humans Reach Australia", description: "Modern Homo sapiens migrated from Southeast Asia to Australia, possibly using simple rafts and a land bridge. This marked one of the earliest long-distance migrations.", region: "asia", location: "Australia", era: "prehistory" },
+            { year: -40000, title: "Cave Paintings at Altamira", description: "Creation of art and artifacts (animal sculptures, cave paintings, jewelry, tools, weapons) by Paleolithic humans.", region: "europe", location: "Altamira, Spain", era: "prehistory" },
+            { year: -30000, title: "Disappearance of Neanderthals", description: "Neanderthals, a distinct group of archaic humans, disappeared from Europe. They were either assimilated into the dominant Homo sapiens population or died out.", region: "europe", location: "Europe", era: "prehistory" },
+            { year: -15000, title: "First Settlement of North America", description: "First human settlement of North America, either via the Bering land bridge or by sea.", region: "northamerica", location: "North America", era: "prehistory" },
+            { year: -10000, title: "Rise of Agriculture", description: "The transition from hunting and gathering to farming began, allowing humans to domesticate plants and animals and settle in villages. This laid the foundation for civilization.", region: "global", location: "Global", era: "prehistory" },
+            { year: -9000, title: "Founding of Jericho", description: "Jericho, one of the oldest continuously inhabited cities in the world, is founded.", region: "middleeast", location: "Jericho, West Bank", era: "ancient" },
+            { year: -8000, title: "Beginnings of Agriculture in China", description: "Early development of agriculture (millet and rice cultivation), pottery production, and stone grinding techniques.", region: "asia", location: "North and South China", era: "ancient" },
+            
+            // ANCIENT CIVILIZATIONS
+            { year: -5000, title: "Mesopotamian Irrigation Begins", description: "Villagers in Mesopotamia began practicing irrigation to increase agricultural yields. This communal effort required strong leadership and fed early urban growth.", region: "middleeast", location: "Mesopotamia", era: "ancient" },
+            { year: -3500, title: "Emergence of Sumerian City-States", description: "Sumerians developed complex societies and built the world's first cities in Mesopotamia, utilizing irrigation techniques and urban planning.", region: "middleeast", location: "Mesopotamia", era: "ancient" },
+            { year: -3300, title: "Development of Cuneiform Writing", description: "Sumerians began to develop a writing system, initially using pictographs that evolved into abstract wedge-shaped characters called cuneiform.", region: "middleeast", location: "Sumer, Mesopotamia", era: "ancient" },
+            { year: -3100, title: "Unification of Egypt under Narmer", description: "King Narmer unified Upper and Lower Egypt, becoming the first pharaoh of the 1st Dynasty; hieroglyphic writing is already developed.", region: "africa", location: "Egypt", era: "ancient" },
+            { year: -3000, title: "Indus Valley Civilization Begins", description: "Cities like Harappa and Mohenjo-Daro in the Indus Valley were founded, known for their advanced infrastructure.", region: "asia", location: "Indus Valley (Harappa, Mohenjo-Daro)", era: "ancient" },
+            { year: -2700, title: "Construction of First Pyramids", description: "Rulers of the 3rd dynasty in Egypt began building lofty tombs, with Pharaoh Khufu ordering the Great Pyramid at Giza around 2550 B.C.", region: "africa", location: "Giza, Egypt", era: "ancient" },
+            { year: -2500, title: "Stonehenge Erected", description: "Stone circles are erected at Stonehenge in Great Britain, within an assembly area established 500 years earlier.", region: "europe", location: "Stonehenge, Great Britain", era: "ancient" },
+            { year: -2334, title: "Sargon of Akkad Conquers Sumer", description: "King Sargon of Akkad conquered Sumer and went on to forge a vast Mesopotamian empire, marking a new phase of political consolidation.", region: "middleeast", location: "Mesopotamia", era: "ancient" },
+            { year: -2000, title: "Minoan Civilization Emerges", description: "The first European civilization arose on the island of Crete, characterized by wealth accumulated through maritime trade and the construction of elaborate palaces.", region: "europe", location: "Crete", era: "ancient" },
+            { year: -1780, title: "Code of Hammurabi", description: "Hammurabi, a great king of Mesopotamia, creates the oldest known written legal code to establish order and good governance.", region: "middleeast", location: "Babylon, Mesopotamia", era: "ancient" },
+            { year: -1570, title: "Shang Dynasty in China", description: "An archaic kingdom known for its sophisticated bronze culture, oracle bone script (earliest Chinese writing), horse-drawn chariots, and ancestor worship.", region: "asia", location: "Yellow River valley, China", era: "ancient" },
+            { year: -1264, title: "Temples of Abu Simbel Built", description: "Pharaoh Ramses II builds two colossal temples at Abu Simbel to glorify pharaohs and assert dominance in Nubia.", region: "africa", location: "Abu Simbel, Egypt", era: "ancient" },
+            { year: -1250, title: "Destruction of Troy", description: "The walled city of Troy was destroyed, possibly by Mycenaeans. This event is immortalized in Homer's Iliad.", region: "asia", location: "Troy", era: "ancient" },
+            { year: -1200, title: "Olmec Civilization Emerges", description: "The first New World civilization, the Olmec, developed along the Gulf of Mexico, characterized by large ceremonial complexes and monumental stone heads.", region: "northamerica", location: "Gulf of Mexico, Mesoamerica", era: "ancient" },
+            { year: -1100, title: "Zhou Dynasty Overthrows Shang", description: "Challengers from western China overthrew the Shang dynasty, founding the Zhou dynasty and claiming a mandate from heaven.", region: "asia", location: "China", era: "ancient" },
+            { year: -1000, title: "Phoenician Colonies Established", description: "Phoenician city-states began sending out merchant fleets and establishing trading posts around the Mediterranean.", region: "middleeast", location: "Mediterranean", era: "ancient" },
+            { year: -800, title: "Chavín de Huántar Ceremonial Center", description: "People in the Peruvian highlands began building a major ceremonial complex which became a significant pilgrimage site.", region: "southamerica", location: "Peruvian highlands", era: "ancient" },
+            
+            // CLASSICAL PERIOD
+            { year: -776, title: "First Olympic Games", description: "The Olympic Games, a celebration of athletic skill and competition, began in Greece, bringing together athletes from across Greece.", region: "europe", location: "Olympia, Greece", era: "classical" },
+            { year: -753, title: "Founding of Rome", description: "According to legend, Rome was founded by Romulus on the hills along the Tiber River. This marked the beginning of a city that would grow to dominate the Mediterranean.", region: "europe", location: "Rome, Italy", era: "classical" },
+            { year: -650, title: "Celtic Hallstatt Culture Flourishes", description: "A distinct Celtic culture flourishes in Hallstatt, Austria, spreading across parts of Europe and developing advanced bronze and iron tools.", region: "europe", location: "Hallstatt, Austria", era: "classical" },
+            { year: -587, title: "Fall of Jerusalem to Babylonians", description: "The city of Jerusalem in Judea fell to the Babylonians. This event was interpreted by prophets as divine punishment.", region: "middleeast", location: "Jerusalem", era: "classical" },
+            { year: -551, title: "Life of Confucius", description: "The Chinese philosopher Confucius lived, teaching a code of conduct that prioritized benevolence, duty, and trustworthiness.", region: "asia", location: "State of Lu, China", era: "classical" },
+            { year: -530, title: "Death of Cyrus the Great", description: "Cyrus the Great, founder of the Persian Empire, was killed during an attempt to subjugate the Scythians.", region: "middleeast", location: "Central Asia", era: "classical" },
+            { year: -509, title: "Roman Republic Established", description: "The Romans drove the Etruscans out of the city and replaced their monarchy with a republic led by elected consuls.", region: "europe", location: "Rome", era: "classical" },
+            { year: -507, title: "Athenian Democracy Introduced", description: "Cleisthenes introduces democracy in Athens, allowing all Athenian citizens to directly participate in politics.", region: "europe", location: "Athens, Greece", era: "classical" },
+            { year: -500, title: "Buddha Preaches Buddhism", description: "Siddhartha Gautama (Buddha) renounces worldly life to achieve enlightenment and preaches Buddhism in India.", region: "asia", location: "India", era: "classical" },
+            { year: -490, title: "Persian Wars Begin", description: "A series of conflicts between the Greek city-states and the Persian Empire. The Greek victory preserved Greek independence.", region: "europe", location: "Greece", era: "classical" },
+            { year: -431, title: "Peloponnesian War", description: "A long and destructive war between Athens and Sparta for control of Greece. Sparta was eventually victorious.", region: "europe", location: "Greece", era: "classical" },
+            { year: -336, title: "Alexander the Great Ascends", description: "Alexander the Great became king after his father, King Philip, was murdered, beginning his legendary conquests.", region: "europe", location: "Macedon", era: "classical" },
+            { year: -331, title: "Battle of Gaugamela", description: "Alexander the Great decisively defeated the Persian army of Darius III.", region: "middleeast", location: "Gaugamela, near modern Erbil", era: "classical" },
+            { year: -323, title: "Death of Alexander the Great", description: "Alexander the Great died at the age of 32 in Babylon, marking the end of his sensational military achievements and vast conquests.", region: "middleeast", location: "Babylon", era: "classical" },
+            { year: -264, title: "First Punic War", description: "Rome and Carthage fought for dominance in the Mediterranean. Rome was victorious, gaining control of Sicily, Sardinia, and Corsica.", region: "europe", location: "Mediterranean", era: "classical" },
+            { year: -221, title: "Qin Shi Huangdi Unifies China", description: "The First Emperor unifies China, ending the Warring States period and laying the foundation for a centralized imperial system.", region: "asia", location: "China", era: "classical" },
+            { year: -218, title: "Hannibal Crosses the Alps", description: "Carthaginian general Hannibal crosses the Alps and invades Italy during the Second Punic War, challenging Roman power.", region: "europe", location: "Alps, Italy", era: "classical" },
+            { year: -107, title: "Celtic Tigurini Defeat Romans", description: "Celtic Tigurini defeat Roman forces near Lake Geneva.", region: "switzerland", location: "Lake Geneva area", era: "classical" },
+            { year: -58, title: "Caesar Defeats the Helvetii", description: "Julius Caesar defeats the Helvetii, a Celtic tribe, during their migration, effectively bringing Switzerland under Roman influence.", region: "switzerland", location: "Switzerland", era: "classical" },
+            { year: -52, title: "Siege of Alesia", description: "Gallic chieftain Vercingetorix is decisively defeated by Julius Caesar, securing Roman control over Gaul.", region: "europe", location: "Alesia, Gaul", era: "classical" },
+            { year: -44, title: "Assassination of Julius Caesar", description: "Julius Caesar is assassinated by senators seeking to preserve the Roman Republic, triggering civil war and the rise of an empire.", region: "europe", location: "Rome", era: "classical" },
+            { year: 27, title: "Jesus of Nazareth Begins Teaching", description: "Jesus of Nazareth began teaching in Judea, drawing followers with his messages of love, forgiveness, and universal brotherhood.", region: "middleeast", location: "Judea", era: "classical" },
+            { year: 43, title: "Roman Conquest of Britain", description: "A Roman army under Emperor Claudius invades and conquers Southern England, extending Roman rule.", region: "europe", location: "Britain", era: "classical" },
+            { year: 71, title: "Aventicum Becomes Roman Colony", description: "Aventicum is elevated to the status of a Roman colony, becoming a major Roman center in Helvetia.", region: "switzerland", location: "Aventicum (near Murtensee)", era: "classical" },
+            { year: 105, title: "Invention of Paper in China", description: "Cai Lun is credited with standardizing the papermaking process, making it widely available.", region: "asia", location: "China", era: "classical" },
+            { year: 113, title: "Trajan's Eastern Campaign", description: "Emperor Trajan led a military expedition to the East, conquering major Persian cities.", region: "middleeast", location: "Mesopotamia, Persia", era: "classical" },
+            { year: 220, title: "Fall of Han Dynasty - Three Kingdoms", description: "The Han Dynasty collapses, leading to China's division into three rival kingdoms.", region: "asia", location: "China", era: "classical" },
+            { year: 250, title: "Maya Classical Period Begins", description: "The Maya culture enters its classical phase, characterized by step pyramids, complex calendars, and extensive trade networks.", region: "northamerica", location: "Mesoamerica", era: "classical" },
+            { year: 312, title: "Constantine's Conversion", description: "Emperor Constantine converted to Christianity after seeing a vision before the Battle of Milvian Bridge.", region: "europe", location: "Rome", era: "classical" },
+            { year: 313, title: "Edict of Milan", description: "Emperor Constantine issued the Edict of Milan, granting freedom of worship to all inhabitants of the Roman Empire.", region: "europe", location: "Milan", era: "classical" },
+            { year: 325, title: "Council of Nicaea", description: "Emperor Constantine convened a council of bishops to unify Christian doctrines.", region: "middleeast", location: "Nicaea", era: "classical" },
+            { year: 378, title: "Battle of Adrianople", description: "A large Roman army was decisively defeated by Goths, leading to the death of Emperor Valens.", region: "europe", location: "Thrace", era: "classical" },
+            { year: 392, title: "Christianity Official Religion", description: "Christianity became the official religion of the Roman Empire.", region: "europe", location: "Roman Empire", era: "classical" },
+            { year: 401, title: "Roman Legions Withdraw from Helvetia", description: "Roman legions withdraw from Helvetia, marking a decline in Roman influence.", region: "switzerland", location: "Switzerland", era: "classical" },
+            { year: 410, title: "Visigoths Sack Rome", description: "Rome is sacked by the Visigoths, an event that symbolizes the decline of the Western Roman Empire.", region: "europe", location: "Rome", era: "classical" },
+            { year: 451, title: "Battle of the Catalaunian Plains", description: "Attila's Hunnic advance into Europe was halted by a coalition of tribes in a major battle.", region: "europe", location: "Gaul", era: "classical" },
+            { year: 476, title: "Fall of Western Roman Empire", description: "The last emperor in the city of Rome was deposed by a Germanic chief, marking the end of the Western Roman Empire.", region: "europe", location: "Rome", era: "classical" },
+            
+            // MEDIEVAL PERIOD
+            { year: 527, title: "Reign of Emperor Justinian", description: "Emperor Justinian expanded the Byzantine Empire, codifying Roman law and building the Hagia Sophia.", region: "europe", location: "Constantinople", era: "medieval" },
+            { year: 534, title: "Frankish Conquest of Burgundy", description: "The Frankish Empire conquers the Burgundian Kingdom, integrating Swiss territories.", region: "switzerland", location: "Switzerland", era: "medieval" },
+            { year: 541, title: "Justinianic Plague", description: "A devastating plague spread across the Mediterranean, causing widespread death and economic depression.", region: "global", location: "Mediterranean", era: "medieval" },
+            { year: 570, title: "Birth of Muhammad", description: "Muhammad, the founder of Islam, was born in Mecca, Arabia.", region: "middleeast", location: "Mecca", era: "medieval" },
+            { year: 581, title: "Sui Dynasty Reunifies China", description: "General Yang Chien reunified China after a period of disunity, establishing the Sui dynasty and initiating the Grand Canal.", region: "asia", location: "China", era: "medieval" },
+            { year: 610, title: "Muhammad Receives Revelation", description: "Mohammed received a series of divine revelations in a cave near Mecca, founding Islam.", region: "middleeast", location: "Mecca", era: "medieval" },
+            { year: 618, title: "Tang Dynasty in China", description: "The Tang dynasty brought a long period of progress and prosperity to China, with flourishing literature, arts, and inventions.", region: "asia", location: "Chang'an, China", era: "medieval" },
+            { year: 622, title: "The Hegira", description: "Muhammad and his followers fled from Mecca to Yathrib (Medina). This journey marks the beginning of the Islamic calendar.", region: "middleeast", location: "Medina", era: "medieval" },
+            { year: 690, title: "Empress Wu Zetian Rules China", description: "The only female emperor in Chinese history, who founded her own Zhou Dynasty and promoted Buddhism.", region: "asia", location: "China", era: "medieval" },
+            { year: 755, title: "An Lushan Rebellion", description: "A devastating rebellion led by General An Lushan severely weakened the Tang Dynasty.", region: "asia", location: "China", era: "medieval" },
+            { year: 762, title: "Founding of Baghdad", description: "The Abbasid caliph al-Mansur founds Baghdad, which becomes a major center of Islamic science, art, and culture.", region: "middleeast", location: "Baghdad", era: "medieval" },
+            { year: 768, title: "Reign of Charlemagne", description: "Charlemagne, King of the Franks, briefly created a vast European empire and was crowned Holy Roman Emperor in 800.", region: "europe", location: "Europe", era: "medieval" },
+            { year: 793, title: "Viking Raids Begin", description: "Viking warriors attack the monastery on Lindisfarne, marking the beginning of Viking raids across Europe.", region: "europe", location: "Lindisfarne, England", era: "medieval" },
+            { year: 800, title: "Charlemagne Crowned Emperor", description: "Frankish king Charlemagne is crowned Emperor in Rome by Pope Leo III.", region: "europe", location: "Rome", era: "medieval" },
+            { year: 868, title: "Diamond Sutra Printed", description: "The Diamond Sutra was produced, the earliest dated example of a printed book using woodblock technology.", region: "asia", location: "China", era: "medieval" },
+            { year: 900, title: "Collapse of Maya Civilization", description: "Environmental stresses and increased conflict contributed to the decline of most urban areas of the Maya civilization.", region: "northamerica", location: "Mesoamerica", era: "medieval" },
+            { year: 960, title: "Song Dynasty in China", description: "The Song dynasty reunified much of China, fostering advancements in urban development, art, and printing.", region: "asia", location: "Kaifeng, China", era: "medieval" },
+            { year: 962, title: "Holy Roman Empire Founded", description: "Otto I of Germany was crowned Holy Roman Emperor by Pope John XII.", region: "europe", location: "Rome", era: "medieval" },
+            { year: 987, title: "Prince Vladimir Converts to Christianity", description: "Prince Vladimir of Kiev converted to Orthodox Christianity, profoundly influencing Russian identity.", region: "russia", location: "Kiev", era: "medieval" },
+            { year: 1000, title: "Rise of Toltec and Aztec Empires", description: "The Toltec dominated central Mexico before their decline, followed by the rise of the Aztec.", region: "northamerica", location: "Mexico", era: "medieval" },
+            { year: 1023, title: "First Official Paper Money", description: "China introduced official government-issued paper currency, a major financial innovation.", region: "asia", location: "Kaifeng, China", era: "medieval" },
+            { year: 1032, title: "Burgundy Joins Holy Roman Empire", description: "The Kingdom of Burgundy, including parts of present-day Switzerland, is integrated into the Holy Roman Empire.", region: "switzerland", location: "Switzerland", era: "medieval" },
+            { year: 1041, title: "Bi Sheng Invents Movable Type", description: "Bi Sheng developed movable type printing using ceramic characters, centuries before its invention in Europe.", region: "asia", location: "China", era: "medieval" },
+            { year: 1054, title: "The Great Schism", description: "The final schism between Eastern and Western Christian churches occurred, separating Orthodox from Catholic.", region: "europe", location: "Rome, Constantinople", era: "medieval" },
+            { year: 1066, title: "Norman Conquest of England", description: "William, Duke of Normandy, defeated Saxon King Harold at Hastings, fundamentally reshaping English society.", region: "europe", location: "Hastings, England", era: "medieval" },
+            { year: 1095, title: "The Crusades Begin", description: "Pope Urban II called for holy wars to regain the Holy Land from Muslim control.", region: "middleeast", location: "Holy Land", era: "medieval" },
+            { year: 1099, title: "Conquest of Jerusalem", description: "Christian knights capture Jerusalem from the Muslims, establishing Crusader states in the Levant.", region: "middleeast", location: "Jerusalem", era: "medieval" },
+            { year: 1120, title: "Construction of Angkor Wat", description: "Khmer King Suryavarman II commissions the construction of Angkor Wat, a massive temple complex.", region: "asia", location: "Angkor, Cambodia", era: "medieval" },
+            { year: 1192, title: "Rise of Japanese Shogunate", description: "Minamoto Yoritomo is appointed Shogun, establishing a military government that would rule Japan for centuries.", region: "asia", location: "Japan", era: "medieval" },
+            { year: 1206, title: "Mongol Empire Founded", description: "Genghis Khan united the Mongol tribes and began conquering the largest land empire in history.", region: "asia", location: "Mongolia", era: "medieval" },
+            { year: 1215, title: "Magna Carta Signed", description: "King John of England signs the Magna Carta, establishing the principle that everyone is subject to the law.", region: "europe", location: "England", era: "medieval" },
+            { year: 1231, title: "Imperial Immediacy for Uri and Schwyz", description: "Emperor Frederick II grants imperial immediacy to Uri and Schwyz, a foundation for Swiss independence.", region: "switzerland", location: "Uri, Schwyz", era: "medieval" },
+            { year: 1271, title: "Marco Polo Travels to China", description: "The Venetian explorer Marco Polo visited China during the Yuan Dynasty, documenting its wealth and culture.", region: "asia", location: "China", era: "medieval" },
+            { year: 1273, title: "Rudolf von Habsburg Elected King", description: "Rudolf von Habsburg becomes King of the Romans, consolidating Habsburg power.", region: "europe", location: "Germany, Switzerland", era: "medieval" },
+            { year: 1279, title: "Mongols Conquer Song Dynasty", description: "Kublai Khan completes the Mongol conquest of all of China, establishing Yuan Dynasty rule.", region: "asia", location: "China", era: "medieval" },
+            { year: 1291, title: "Federal Charter - Swiss Confederation Founded", description: "A mutual defense alliance between Uri, Schwyz, and Nidwalden, considered the foundational document of the Old Swiss Confederacy.", region: "switzerland", location: "Uri, Schwyz, Nidwalden", era: "medieval" },
+            { year: 1315, title: "Battle of Morgarten", description: "Schwyz forces decisively defeat the Habsburg army, a key early military success for the Swiss Confederates.", region: "switzerland", location: "Morgarten", era: "medieval" },
+            { year: 1324, title: "Mansa Musa's Pilgrimage", description: "Mansa Musa, the wealthy ruler of Mali, undertakes a lavish pilgrimage to Mecca, showcasing immense wealth.", region: "africa", location: "Mali, Mecca", era: "medieval" },
+            { year: 1325, title: "Founding of Tenochtitlan", description: "The Aztecs found their capital city on an island in Lake Texcoco.", region: "northamerica", location: "Lake Texcoco, Mexico", era: "medieval" },
+            { year: 1337, title: "Hundred Years' War Begins", description: "A prolonged conflict between England and France over the French throne begins.", region: "europe", location: "France, England", era: "medieval" },
+            { year: 1347, title: "The Black Death", description: "A devastating epidemic that swept through China and spread to Europe, killing perhaps one-third of Europe's population.", region: "global", location: "Europe, Asia", era: "medieval" },
+            { year: 1348, title: "Black Death Reaches Switzerland", description: "The Black Death devastates Switzerland, killing approximately one-third of the population.", region: "switzerland", location: "Switzerland", era: "medieval" },
+            { year: 1351, title: "Zurich Joins Swiss Confederation", description: "Under Mayor Rudolf Brun, Zurich forms an alliance with the existing Confederates.", region: "switzerland", location: "Zurich", era: "medieval" },
+            { year: 1368, title: "Ming Dynasty Established", description: "Zhu Yuanzhang drove out the Mongols and established the Ming dynasty, bringing prosperity and national pride.", region: "asia", location: "Nanjing, China", era: "medieval" },
+            { year: 1370, title: "Hanseatic League Defeats Denmark", description: "The Hanseatic League defeats Denmark, securing its dominance over Northern European trade.", region: "europe", location: "Northern Europe", era: "medieval" },
+            { year: 1386, title: "Battle of Sempach", description: "Swiss Confederate forces decisively defeat Duke Leopold III of Austria, who is killed in battle.", region: "switzerland", location: "Sempach", era: "medieval" },
+            { year: 1405, title: "Zheng He's Voyages Begin", description: "Admiral Zheng He led large Chinese fleets on voyages of exploration across the Indian Ocean to East Africa.", region: "asia", location: "Indian Ocean, East Africa", era: "medieval" },
+            { year: 1410, title: "Battle of Tannenberg", description: "A Polish-Lithuanian army decisively defeats the Teutonic Knights, ending their military dominance.", region: "europe", location: "Tannenberg", era: "medieval" },
+            { year: 1415, title: "Confederate Conquest of Aargau", description: "Swiss Confederates conquer the Habsburg territories in Aargau.", region: "switzerland", location: "Aargau", era: "medieval" },
+            { year: 1420, title: "Italian Renaissance Begins", description: "Marked by Brunelleschi's design for the Florence Cathedral dome, a flourishing of art, science, and learning.", region: "europe", location: "Florence, Italy", era: "medieval" },
+            { year: 1443, title: "King Sejong Introduces Hangul", description: "King Sejong introduces Hangul, a new alphabet for the Korean language, promoting literacy.", region: "asia", location: "Korea", era: "medieval" },
+            { year: 1444, title: "Battle of St. Jakob an der Birs", description: "Swiss Confederate forces suffer heavy casualties against Armagnac mercenaries but halt their advance near Basel.", region: "switzerland", location: "St. Jakob an der Birs, Basel", era: "medieval" },
+            { year: 1453, title: "Fall of Constantinople", description: "The Ottoman Turks capture Constantinople, ending the Byzantine Empire.", region: "europe", location: "Constantinople", era: "medieval" },
+            { year: 1455, title: "Gutenberg Printing Press", description: "Johannes Gutenberg greatly improved the printing process with movable type, transforming culture.", region: "europe", location: "Mainz, Germany", era: "medieval" },
+            
+            // EARLY MODERN PERIOD
+            { year: 1475, title: "Burgundian Wars", description: "The Swiss Confederates achieve decisive victories against Charles the Bold of Burgundy.", region: "switzerland", location: "Grandson, Murten", era: "earlymodern" },
+            { year: 1481, title: "Stanser Verkommnis", description: "Agreement resolving internal conflicts and admitting Fribourg and Solothurn to the Swiss Confederation.", region: "switzerland", location: "Stans", era: "earlymodern" },
+            { year: 1492, title: "Columbus Reaches America", description: "Christopher Columbus's voyage establishes permanent contact between America and Europe, initiating the Columbian Exchange.", region: "northamerica", location: "Caribbean", era: "earlymodern" },
+            { year: 1492, title: "Conquest of Granada", description: "Ferdinand and Isabella conquer Granada, ending 800 years of Muslim rule on the Iberian Peninsula.", region: "europe", location: "Granada, Spain", era: "earlymodern" },
+            { year: 1494, title: "Treaty of Tordesillas", description: "Spain and Portugal divide newly discovered lands in the Americas by an imaginary line.", region: "global", location: "Global", era: "earlymodern" },
+            { year: 1499, title: "Peace of Basel - Swiss Independence", description: "The treaty officially ends the Swabian War, granting the Swiss Confederation de facto independence from the Holy Roman Empire.", region: "switzerland", location: "Basel", era: "earlymodern" },
+            { year: 1501, title: "Basel and Schaffhausen Join Confederation", description: "Basel and Schaffhausen join the Swiss Confederation as full members.", region: "switzerland", location: "Basel, Schaffhausen", era: "earlymodern" },
+            { year: 1501, title: "Safavid Dynasty Founded", description: "Shah Ismail I establishes the Safavid Dynasty, uniting Persia and making Shi'ism the state religion.", region: "middleeast", location: "Persia", era: "earlymodern" },
+            { year: 1505, title: "Papal Swiss Guard Established", description: "Pope Julius II forms the Papal Swiss Guard for personal protection.", region: "switzerland", location: "Vatican, Rome", era: "earlymodern" },
+            { year: 1513, title: "Appenzell Joins Confederation", description: "Appenzell becomes the 13th and final full member of the Old Swiss Confederacy until 1798.", region: "switzerland", location: "Appenzell", era: "earlymodern" },
+            { year: 1515, title: "Battle of Marignano", description: "French and Venetian forces defeat the Swiss, ending Swiss expansionist ambitions and leading to a policy of neutrality.", region: "switzerland", location: "Marignano, Italy", era: "earlymodern" },
+            { year: 1517, title: "Luther's 95 Theses", description: "Martin Luther publishes his 95 Theses, criticizing the Catholic Church and sparking the Protestant Reformation.", region: "europe", location: "Wittenberg, Germany", era: "earlymodern" },
+            { year: 1519, title: "Charles V Becomes Holy Roman Emperor", description: "Charles V is elected Holy Roman Emperor, gaining immense power across Europe.", region: "europe", location: "Europe", era: "earlymodern" },
+            { year: 1521, title: "Aztec Empire Falls", description: "Spanish conquistador Hernán Cortés conquers the Aztec Empire.", region: "northamerica", location: "Tenochtitlan, Mexico", era: "earlymodern" },
+            { year: 1523, title: "Zurich Reformation", description: "Huldrych Zwingli leads public disputations in Zurich, initiating the Reformation in Switzerland.", region: "switzerland", location: "Zurich", era: "earlymodern" },
+            { year: 1534, title: "Cartier Explores Canada", description: "French explorer Jacques Cartier explores the northern coast of Canada, claiming land for France.", region: "northamerica", location: "Canada", era: "earlymodern" },
+            { year: 1556, title: "Akbar's Mughal Conquests", description: "Akbar becomes ruler of the Mughal Dynasty, consolidating his empire through military campaigns.", region: "asia", location: "India", era: "earlymodern" },
+            { year: 1568, title: "Dutch Revolt", description: "The Protestant northern provinces of the Netherlands revolt against Spain, leading to 80 years of war.", region: "europe", location: "Netherlands", era: "earlymodern" },
+            { year: 1588, title: "Spanish Armada Defeated", description: "The Spanish Armada is defeated by English tactics and storms, securing England's Protestant status.", region: "europe", location: "English Channel", era: "earlymodern" },
+            { year: 1600, title: "Battle of Sekigahara", description: "Tokugawa Ieyasu wins a decisive battle, establishing the Tokugawa Shogunate in Japan.", region: "asia", location: "Sekigahara, Japan", era: "earlymodern" },
+            { year: 1602, title: "Amsterdam Stock Exchange Opens", description: "The first permanent stock market opens in Amsterdam, driving the growth of capitalism.", region: "europe", location: "Amsterdam", era: "earlymodern" },
+            { year: 1618, title: "Thirty Years' War Begins", description: "Protestant nobles throw imperial regents out of a window in Prague, sparking a devastating European conflict.", region: "europe", location: "Prague", era: "earlymodern" },
+            { year: 1620, title: "Mayflower Voyage", description: "English Pilgrims sail to North America and establish Plymouth colony.", region: "northamerica", location: "Plymouth, Massachusetts", era: "earlymodern" },
+            { year: 1644, title: "Qing Dynasty Established", description: "The Manchu seize Beijing and establish the Qing Dynasty, marking foreign rule in China.", region: "asia", location: "Beijing, China", era: "earlymodern" },
+            { year: 1648, title: "Peace of Westphalia", description: "Treaties ending the Thirty Years' War, establishing the modern concept of state sovereignty.", region: "europe", location: "Westphalia, Germany", era: "earlymodern" },
+            { year: 1649, title: "Execution of Charles I", description: "King Charles I of England is executed, leading to the establishment of a republic.", region: "europe", location: "London, England", era: "earlymodern" },
+            { year: 1660, title: "Royal African Company Founded", description: "The company plays a crucial role in expanding the transatlantic slave trade.", region: "africa", location: "Africa, Americas", era: "earlymodern" },
+            { year: 1661, title: "Louis XIV Absolute Monarch", description: "Louis XIV declares himself absolute monarch, cultivating the image of a 'Sun King'.", region: "europe", location: "Versailles, France", era: "earlymodern" },
+            { year: 1683, title: "Ottoman Siege of Vienna", description: "The Ottoman Empire besieges Vienna but is defeated, marking the beginning of Ottoman decline.", region: "europe", location: "Vienna", era: "earlymodern" },
+            { year: 1687, title: "Newton's Principia Published", description: "Isaac Newton publishes his work describing gravity and celestial motion, revolutionizing physics.", region: "europe", location: "England", era: "earlymodern" },
+            { year: 1701, title: "Prussia Becomes Kingdom", description: "The Elector of Brandenburg crowns himself King in Prussia, laying foundation for a powerful state.", region: "europe", location: "Prussia", era: "earlymodern" },
+            { year: 1736, title: "Qianlong Emperor's Reign Begins", description: "China reaches its greatest territorial extent and economic prosperity under Emperor Qianlong.", region: "asia", location: "China", era: "earlymodern" },
+            { year: 1756, title: "Seven Years' War", description: "A global conflict involving most European powers, often called the first 'world war'.", region: "global", location: "Global", era: "earlymodern" },
+            { year: 1776, title: "American Declaration of Independence", description: "The thirteen American colonies declare independence from Britain.", region: "northamerica", location: "Philadelphia, USA", era: "earlymodern" },
+            { year: 1789, title: "French Revolution Begins", description: "The storming of the Bastille marks the beginning of the French Revolution.", region: "europe", location: "Paris, France", era: "earlymodern" },
+            { year: 1798, title: "Helvetic Republic", description: "Napoleon's forces invade Switzerland, ending the Old Swiss Confederacy and creating the Helvetic Republic.", region: "switzerland", location: "Switzerland", era: "earlymodern" },
+            
+            // MODERN PERIOD
+            { year: 1803, title: "Act of Mediation - Swiss Cantons Restored", description: "Napoleon's Act of Mediation restores Swiss cantonal sovereignty.", region: "switzerland", location: "Switzerland", era: "modern" },
+            { year: 1804, title: "Napoleon Becomes Emperor", description: "Napoleon Bonaparte crowns himself Emperor of the French.", region: "europe", location: "Paris, France", era: "modern" },
+            { year: 1812, title: "Napoleon's Russian Campaign", description: "Napoleon's disastrous invasion of Russia marks the beginning of his downfall.", region: "russia", location: "Russia", era: "modern" },
+            { year: 1815, title: "Congress of Vienna - Swiss Neutrality", description: "The Congress of Vienna guarantees Swiss neutrality and establishes modern borders.", region: "switzerland", location: "Vienna, Switzerland", era: "modern" },
+            { year: 1815, title: "Battle of Waterloo", description: "Napoleon is defeated at Waterloo, ending the Napoleonic Wars.", region: "europe", location: "Waterloo, Belgium", era: "modern" },
+            { year: 1839, title: "First Opium War Begins", description: "Britain and China go to war over the opium trade.", region: "asia", location: "China", era: "modern" },
+            { year: 1848, title: "Swiss Federal Constitution", description: "Switzerland adopts a federal constitution, creating the modern Swiss state.", region: "switzerland", location: "Switzerland", era: "modern" },
+            { year: 1848, title: "Revolutions of 1848", description: "A wave of revolutions sweeps across Europe, demanding liberal reforms.", region: "europe", location: "Europe", era: "modern" },
+            { year: 1850, title: "Taiping Rebellion", description: "A massive peasant rebellion in China aims to establish a 'Heavenly Kingdom'.", region: "asia", location: "China", era: "modern" },
+            { year: 1861, title: "American Civil War Begins", description: "War breaks out between the Union and Confederate states over slavery.", region: "northamerica", location: "USA", era: "modern" },
+            { year: 1861, title: "Emancipation of Russian Serfs", description: "Tsar Alexander II abolishes serfdom in Russia.", region: "russia", location: "Russia", era: "modern" },
+            { year: 1863, title: "Red Cross Founded in Geneva", description: "Henry Dunant founds the International Committee of the Red Cross.", region: "switzerland", location: "Geneva", era: "modern" },
+            { year: 1869, title: "Suez Canal Opens", description: "The Suez Canal opens, revolutionizing global trade routes.", region: "middleeast", location: "Egypt", era: "modern" },
+            { year: 1871, title: "German Unification", description: "The German Empire is proclaimed at Versailles following the Franco-Prussian War.", region: "europe", location: "Versailles, France", era: "modern" },
+            { year: 1884, title: "Berlin Conference - Africa Divided", description: "European powers partition Africa among themselves at the Berlin Conference.", region: "africa", location: "Berlin, Africa", era: "modern" },
+            { year: 1894, title: "First Sino-Japanese War", description: "Japan defeats China, demonstrating its rapid modernization.", region: "asia", location: "Korea, Taiwan", era: "modern" },
+            { year: 1898, title: "Spanish-American War", description: "The United States defeats Spain, gaining control of Cuba, Puerto Rico, and the Philippines.", region: "northamerica", location: "Caribbean, Philippines", era: "modern" },
+            { year: 1900, title: "Boxer Rebellion", description: "An anti-foreign uprising in China is suppressed by international forces.", region: "asia", location: "Beijing, China", era: "modern" },
+            { year: 1905, title: "Russian Revolution of 1905", description: "Mass protests and strikes force Tsar Nicholas II to establish a parliament.", region: "russia", location: "Russia", era: "modern" },
+            { year: 1911, title: "Xinhai Revolution - Chinese Republic", description: "The Qing Dynasty falls, ending imperial rule in China.", region: "asia", location: "China", era: "modern" },
+            { year: 1914, title: "World War I Begins", description: "The assassination of Archduke Franz Ferdinand triggers a global conflict.", region: "global", location: "Europe", era: "modern" },
+            { year: 1917, title: "Russian Revolution", description: "The Bolsheviks seize power in Russia, establishing the Soviet state.", region: "russia", location: "Petrograd, Russia", era: "modern" },
+            { year: 1918, title: "End of World War I", description: "The armistice ends World War I, with over 17 million dead.", region: "global", location: "Europe", era: "modern" },
+            { year: 1919, title: "Treaty of Versailles", description: "The peace treaty formally ends World War I and redraws European borders.", region: "europe", location: "Versailles, France", era: "modern" },
+            { year: 1920, title: "League of Nations Headquarters in Geneva", description: "Geneva becomes the headquarters of the League of Nations.", region: "switzerland", location: "Geneva", era: "modern" },
+            { year: 1929, title: "Great Depression Begins", description: "The stock market crash triggers the worst economic crisis in modern history.", region: "global", location: "Global", era: "modern" },
+            { year: 1933, title: "Hitler Becomes Chancellor", description: "Adolf Hitler is appointed Chancellor of Germany.", region: "europe", location: "Berlin, Germany", era: "modern" },
+            { year: 1937, title: "Second Sino-Japanese War", description: "Japan invades China, beginning a brutal eight-year conflict.", region: "asia", location: "China", era: "modern" },
+            { year: 1939, title: "World War II Begins", description: "Germany invades Poland, triggering World War II.", region: "global", location: "Poland", era: "modern" },
+            { year: 1941, title: "Battle of Stalingrad", description: "A pivotal battle where Soviet forces successfully defended against the German Wehrmacht.", region: "russia", location: "Stalingrad", era: "modern" },
+            { year: 1941, title: "Pearl Harbor Attack", description: "Japan attacks the US naval base at Pearl Harbor, bringing America into World War II.", region: "northamerica", location: "Hawaii, USA", era: "modern" },
+            { year: 1944, title: "D-Day Normandy Invasion", description: "Allied forces land in Normandy, beginning the liberation of Western Europe.", region: "europe", location: "Normandy, France", era: "modern" },
+            { year: 1945, title: "Yalta Conference", description: "The 'Big Three' discuss postwar reorganization of Europe.", region: "global", location: "Yalta, Crimea", era: "modern" },
+            { year: 1945, title: "End of World War II", description: "Germany and Japan surrender, ending the deadliest conflict in human history.", region: "global", location: "Global", era: "modern" },
+            { year: 1945, title: "Atomic Bombs on Japan", description: "The United States drops atomic bombs on Hiroshima and Nagasaki.", region: "asia", location: "Hiroshima, Nagasaki, Japan", era: "modern" },
+            { year: 1947, title: "Indian Independence", description: "India gains independence from Britain and is partitioned into India and Pakistan.", region: "asia", location: "India, Pakistan", era: "modern" },
+            { year: 1947, title: "Marshall Plan Announced", description: "The US proposes a massive economic recovery program for postwar Europe.", region: "europe", location: "Europe", era: "modern" },
+            { year: 1948, title: "State of Israel Founded", description: "The State of Israel is established, followed by the Arab-Israeli War.", region: "middleeast", location: "Israel", era: "modern" },
+            { year: 1948, title: "Berlin Blockade", description: "The Soviet Union blockades West Berlin, countered by the Berlin Airlift.", region: "russia", location: "Berlin", era: "modern" },
+            { year: 1949, title: "People's Republic of China Founded", description: "Mao Zedong proclaims the founding of Communist China.", region: "asia", location: "Beijing, China", era: "modern" },
+            { year: 1949, title: "NATO Founded", description: "The North Atlantic Treaty Organization is formed as a collective security alliance.", region: "europe", location: "Washington DC", era: "modern" },
+            { year: 1949, title: "First Soviet Atomic Bomb", description: "The Soviet Union successfully tests its first atomic bomb, ending the US nuclear monopoly.", region: "russia", location: "Semipalatinsk, Kazakhstan", era: "modern" },
+            
+            // CONTEMPORARY PERIOD
+            { year: 1950, title: "Korean War Begins", description: "North Korea invades South Korea, starting a major Cold War conflict.", region: "asia", location: "Korean Peninsula", era: "contemporary" },
+            { year: 1953, title: "Death of Stalin", description: "Soviet leader Joseph Stalin dies, leading to a period of de-Stalinization.", region: "russia", location: "Moscow", era: "contemporary" },
+            { year: 1955, title: "Warsaw Pact Established", description: "The Soviet Union and Eastern Bloc allies form the Warsaw Pact.", region: "russia", location: "Warsaw", era: "contemporary" },
+            { year: 1956, title: "Hungarian Revolution", description: "A nationwide revolt against Soviet control is brutally suppressed.", region: "russia", location: "Budapest, Hungary", era: "contemporary" },
+            { year: 1956, title: "Suez Crisis", description: "Britain, France, and Israel invade Egypt over the Suez Canal.", region: "middleeast", location: "Egypt", era: "contemporary" },
+            { year: 1957, title: "Sputnik Launch", description: "The Soviet Union launches the first artificial satellite, beginning the Space Age.", region: "russia", location: "USSR", era: "contemporary" },
+            { year: 1959, title: "Cuban Revolution", description: "Fidel Castro overthrows the Batista regime in Cuba.", region: "northamerica", location: "Cuba", era: "contemporary" },
+            { year: 1961, title: "Berlin Wall Built", description: "East Germany constructs the Berlin Wall, dividing the city.", region: "europe", location: "Berlin", era: "contemporary" },
+            { year: 1962, title: "Cuban Missile Crisis", description: "The US and Soviet Union come to the brink of nuclear war over missiles in Cuba.", region: "global", location: "Cuba, USA, USSR", era: "contemporary" },
+            { year: 1963, title: "Assassination of JFK", description: "President John F. Kennedy is assassinated in Dallas, Texas.", region: "northamerica", location: "Dallas, USA", era: "contemporary" },
+            { year: 1966, title: "Cultural Revolution in China", description: "Mao Zedong launches the Cultural Revolution, causing widespread chaos.", region: "asia", location: "China", era: "contemporary" },
+            { year: 1967, title: "Six-Day War", description: "Israel defeats Arab nations in a swift military campaign, capturing significant territories.", region: "middleeast", location: "Israel, Egypt, Jordan, Syria", era: "contemporary" },
+            { year: 1968, title: "Prague Spring Crushed", description: "Soviet forces invade Czechoslovakia to end reform movements.", region: "russia", location: "Prague, Czechoslovakia", era: "contemporary" },
+            { year: 1969, title: "Moon Landing", description: "Apollo 11 lands on the Moon, with Neil Armstrong becoming the first person to walk on its surface.", region: "northamerica", location: "Moon", era: "contemporary" },
+            { year: 1971, title: "Women's Suffrage in Switzerland", description: "Swiss women gain the right to vote at the federal level.", region: "switzerland", location: "Switzerland", era: "contemporary" },
+            { year: 1973, title: "Yom Kippur War", description: "Egypt and Syria launch a surprise attack on Israel during Yom Kippur.", region: "middleeast", location: "Israel, Egypt, Syria", era: "contemporary" },
+            { year: 1975, title: "End of Vietnam War", description: "North Vietnamese forces capture Saigon, ending the Vietnam War.", region: "asia", location: "Vietnam", era: "contemporary" },
+            { year: 1978, title: "Camp David Accords", description: "Egypt and Israel sign a peace agreement brokered by the United States.", region: "middleeast", location: "Camp David, USA", era: "contemporary" },
+            { year: 1979, title: "Iranian Revolution", description: "The Shah of Iran is overthrown, and an Islamic Republic is established.", region: "middleeast", location: "Iran", era: "contemporary" },
+            { year: 1979, title: "Soviet Invasion of Afghanistan", description: "The Soviet Union invades Afghanistan, beginning a decade-long conflict.", region: "russia", location: "Afghanistan", era: "contemporary" },
+            { year: 1985, title: "Gorbachev's Reforms", description: "Mikhail Gorbachev introduces glasnost and perestroika in the Soviet Union.", region: "russia", location: "Moscow", era: "contemporary" },
+            { year: 1989, title: "Fall of the Berlin Wall", description: "The Berlin Wall falls, symbolizing the end of the Cold War division of Europe.", region: "europe", location: "Berlin", era: "contemporary" },
+            { year: 1989, title: "Tiananmen Square Protests", description: "Pro-democracy protests in Beijing are violently suppressed.", region: "asia", location: "Beijing, China", era: "contemporary" },
+            { year: 1990, title: "German Reunification", description: "East and West Germany are reunified after 45 years of division.", region: "europe", location: "Germany", era: "contemporary" },
+            { year: 1991, title: "Dissolution of Soviet Union", description: "The Soviet Union collapses, ending the Cold War.", region: "russia", location: "Moscow", era: "contemporary" },
+            { year: 1991, title: "Gulf War", description: "A US-led coalition drives Iraqi forces out of Kuwait.", region: "middleeast", location: "Kuwait, Iraq", era: "contemporary" },
+            { year: 1992, title: "Switzerland Joins IMF/World Bank", description: "Switzerland joins major international financial institutions.", region: "switzerland", location: "Switzerland", era: "contemporary" },
+            { year: 1994, title: "Rwandan Genocide", description: "Approximately 800,000 people are killed in the Rwandan genocide.", region: "africa", location: "Rwanda", era: "contemporary" },
+            { year: 1997, title: "Hong Kong Handover", description: "Britain returns Hong Kong to China after 156 years of colonial rule.", region: "asia", location: "Hong Kong", era: "contemporary" },
+            { year: 2001, title: "September 11 Attacks", description: "Terrorist attacks on the United States kill nearly 3,000 people.", region: "northamerica", location: "New York, Washington DC, USA", era: "contemporary" },
+            { year: 2002, title: "Switzerland Joins UN", description: "Switzerland becomes the 190th member of the United Nations.", region: "switzerland", location: "Switzerland", era: "contemporary" },
+            { year: 2003, title: "Iraq War Begins", description: "The United States leads an invasion of Iraq.", region: "middleeast", location: "Iraq", era: "contemporary" },
+            { year: 2008, title: "Global Financial Crisis", description: "The collapse of Lehman Brothers triggers a worldwide economic crisis.", region: "global", location: "Global", era: "contemporary" },
+            { year: 2010, title: "Arab Spring", description: "A wave of pro-democracy protests spreads across the Middle East and North Africa.", region: "middleeast", location: "Tunisia, Egypt, Libya, Syria", era: "contemporary" },
+            { year: 2011, title: "Syrian Civil War Begins", description: "Protests against Assad escalate into a devastating civil war.", region: "middleeast", location: "Syria", era: "contemporary" },
+            { year: 2014, title: "Russian Annexation of Crimea", description: "Russia annexes Crimea from Ukraine, triggering international sanctions.", region: "russia", location: "Crimea, Ukraine", era: "contemporary" },
+            { year: 2015, title: "Paris Climate Agreement", description: "195 countries agree to combat climate change at COP21.", region: "global", location: "Paris", era: "contemporary" },
+            { year: 2016, title: "Brexit Vote", description: "The United Kingdom votes to leave the European Union.", region: "europe", location: "United Kingdom", era: "contemporary" },
+            { year: 2020, title: "COVID-19 Pandemic", description: "A global pandemic caused by coronavirus affects virtually every country.", region: "global", location: "Global", era: "contemporary" },
+            { year: 2022, title: "Russia Invades Ukraine", description: "Russia launches a full-scale invasion of Ukraine, causing the largest European conflict since WWII.", region: "russia", location: "Ukraine", era: "contemporary" },
+            { year: 2023, title: "Hamas-Israel Conflict Escalates", description: "Hamas attacks Israel, leading to a major military response in Gaza.", region: "middleeast", location: "Israel, Gaza", era: "contemporary" }
+        ];
+
+        // State variables
+        let filteredEvents = [...historicalEvents];
+        let activeRegions = new Set();
+        let currentEra = 'all';
+        let sortOrder = 'asc';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('eventCount').textContent = historicalEvents.length;
+            renderEvents();
+        });
+
+        // Render events to the page
+        function renderEvents() {
+            const container = document.getElementById('eventsContainer');
+            const noResults = document.getElementById('noResults');
+            
+            container.innerHTML = '';
+            
+            if (filteredEvents.length === 0) {
+                noResults.classList.remove('hidden');
+                document.getElementById('resultsInfo').textContent = 'No events found';
+                return;
+            }
+            
+            noResults.classList.add('hidden');
+            document.getElementById('resultsInfo').textContent = `Showing ${filteredEvents.length} of ${historicalEvents.length} events`;
+            
+            // Sort events
+            const sortedEvents = [...filteredEvents].sort((a, b) => {
+                return sortOrder === 'asc' ? a.year - b.year : b.year - a.year;
+            });
+            
+            sortedEvents.forEach((event, index) => {
+                const card = createEventCard(event, index);
+                container.appendChild(card);
+            });
+        }
+
+        // Create an event card element
+        function createEventCard(event, index) {
+            const card = document.createElement('div');
+            card.className = `event-card ${event.region} card bg-base-100 shadow-md cursor-pointer fade-in`;
+            card.style.animationDelay = `${index * 0.02}s`;
+            
+            const yearDisplay = formatYear(event.year);
+            const regionBadgeClass = `badge-${event.region}`;
+            const regionName = getRegionName(event.region);
+            
+            card.innerHTML = `
+                <div class="card-body p-4">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-primary font-bold text-lg">${yearDisplay}</span>
+                        <span class="region-badge ${regionBadgeClass}">${regionName}</span>
+                    </div>
+                    <h3 class="card-title text-base">${highlightSearch(event.title)}</h3>
+                    <p class="text-sm text-base-content/70 line-clamp-2">${highlightSearch(event.description)}</p>
+                    <div class="text-xs text-base-content/50 mt-2">
+                        <i class="fas fa-map-marker-alt mr-1"></i>${event.location}
+                    </div>
+                </div>
+            `;
+            
+            card.onclick = () => showEventDetail(event);
+            return card;
+        }
+
+        // Format year for display
+        function formatYear(year) {
+            if (year < 0) {
+                return `${Math.abs(year).toLocaleString()} BCE`;
+            }
+            return `${year} CE`;
+        }
+
+        // Get human-readable region name
+        function getRegionName(region) {
+            const names = {
+                'europe': 'Europe',
+                'switzerland': 'Switzerland',
+                'russia': 'Russia',
+                'middleeast': 'Middle East',
+                'asia': 'Asia',
+                'northamerica': 'North America',
+                'southamerica': 'South America',
+                'africa': 'Africa',
+                'global': 'Global'
+            };
+            return names[region] || region;
+        }
+
+        // Show event detail modal
+        function showEventDetail(event) {
+            document.getElementById('modalTitle').textContent = event.title;
+            document.getElementById('modalDate').textContent = formatYear(event.year);
+            document.getElementById('modalDescription').textContent = event.description;
+            document.getElementById('modalLocationText').textContent = event.location;
+            
+            const regionBadge = document.getElementById('modalRegion');
+            regionBadge.innerHTML = `<span class="region-badge badge-${event.region}">${getRegionName(event.region)}</span>`;
+            
+            document.getElementById('eventModal').showModal();
+        }
+
+        // Filter events based on search and filters
+        function filterEvents() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            
+            filteredEvents = historicalEvents.filter(event => {
+                // Search filter
+                const matchesSearch = !searchTerm || 
+                    event.title.toLowerCase().includes(searchTerm) ||
+                    event.description.toLowerCase().includes(searchTerm) ||
+                    event.location.toLowerCase().includes(searchTerm);
+                
+                // Region filter
+                const matchesRegion = activeRegions.size === 0 || activeRegions.has(event.region);
+                
+                // Era filter
+                const matchesEra = currentEra === 'all' || event.era === currentEra;
+                
+                return matchesSearch && matchesRegion && matchesEra;
+            });
+            
+            renderEvents();
+        }
+
+        // Toggle region filter
+        function toggleRegion(region) {
+            const element = event.target.closest('.region-filter');
+            
+            if (activeRegions.has(region)) {
+                activeRegions.delete(region);
+                element.classList.remove('active');
+            } else {
+                activeRegions.add(region);
+                element.classList.add('active');
+            }
+            
+            filterEvents();
+        }
+
+        // Filter by era
+        function filterByEra(era) {
+            currentEra = era;
+            
+            // Update button states
+            document.querySelectorAll('.era-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-white');
+            });
+            event.target.classList.add('ring-2', 'ring-white');
+            
+            filterEvents();
+        }
+
+        // Sort events
+        function sortEvents(order) {
+            sortOrder = order;
+            renderEvents();
+        }
+
+        // Clear all filters
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            activeRegions.clear();
+            currentEra = 'all';
+            
+            document.querySelectorAll('.region-filter').forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            document.querySelectorAll('.era-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-white');
+            });
+            
+            filteredEvents = [...historicalEvents];
+            renderEvents();
+        }
+
+        // Highlight search terms
+        function highlightSearch(text) {
+            const searchTerm = document.getElementById('searchInput').value;
+            if (!searchTerm) return text;
+            
+            const regex = new RegExp(`(${searchTerm})`, 'gi');
+            return text.replace(regex, '<span class="highlight">$1</span>');
+        }
+    </script>
+</body>
+</html>
